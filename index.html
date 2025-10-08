@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SINIBREF · Painel Administrativo (Público)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
+    --accent:#2563eb; --accent-2:#ef4444; --shadow:0 8px 24px rgba(0,0,0,.08);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:20px clamp(16px,3vw,28px);position:sticky;top:0;background:var(--bg);z-index:10;border-bottom:1px solid #e5e7eb}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:inline-block;box-shadow:var(--shadow)}
+  .brand h1{font-size:18px;margin:0;font-weight:800;letter-spacing:.3px}
+  .updated{font-size:12px;color:var(--muted)}
+  main{padding:24px clamp(16px,3vw,28px) 48px}
+  .grid{display:grid;gap:16px}
+  .cards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+  .card h3{margin:0;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .card .value{margin-top:6px;font-size:28px;font-weight:800}
+  .row{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:1000px){.row{grid-template-columns:1.2fr .8fr}}
+  .panel{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+  .panel h2{margin:0 0 10px 0;font-size:16px}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+  select,button{font:inherit;padding:10px 12px;border-radius:12px;border:1px solid #e5e7eb;background:#fff;cursor:pointer}
+  button.ghost{background:#fff}
+  table{width:100%;border-collapse:separate;border-spacing:0}
+  th,td{font-size:13px;text-align:left;padding:10px 12px;border-bottom:1px solid #f1f5f9}
+  thead th{position:sticky;top:0;background:#f8fafc;z-index:1}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .cards .card.color-cct{border-left:6px solid var(--accent)}
+  .cards .card.color-act{border-left:6px solid var(--accent-2)}
+  .cards .card.color-adcct{border-left:6px solid #8b5cf6}
+  .cards .card.color-adact{border-left:6px solid #10b981}
+  .caption{font-size:12px;color:var(--muted);margin-top:8px}
+  footer{padding:22px clamp(16px,3vw,28px);color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>SINIBREF · Painel Administrativo</h1>
+      <div class="updated" id="updatedText">Carregando dados…</div>
+    </div>
+  </div>
+  <div><button class="ghost" id="refreshBtn">Recarregar</button></div>
+</header>
+
+<main>
+  <section class="grid cards" id="panoramaCards">
+    <div class="card color-cct"><h3>Total CCT</h3><div class="value" id="kpiCCT">–</div></div>
+    <div class="card color-act"><h3>Total ACT</h3><div class="value" id="kpiACT">–</div></div>
+    <div class="card color-adcct"><h3>Aditivos CCT</h3><div class="value" id="kpiAdCCT">–</div></div>
+    <div class="card color-adact"><h3>Aditivos ACT</h3><div class="value" id="kpiAdACT">–</div></div>
+  </section>
+
+  <section class="grid cards" style="margin-top:12px">
+    <div class="card"><h3>Total de Registros</h3><div class="value" id="kpiTotalReg">–</div></div>
+    <div class="card"><h3>Deferidas</h3><div class="value" id="kpiDef">–</div></div>
+    <div class="card"><h3>Indeferidas</h3><div class="value" id="kpiIndef">–</div></div>
+    <div class="card"><h3>% Deferidas</h3><div class="value" id="kpiPctDef">–</div></div>
+  </section>
+
+  <section class="row" style="margin-top:16px">
+    <div class="panel">
+      <h2>Resumo por UF</h2>
+      <div class="filters">
+        <label class="muted">UF:</label>
+        <select id="ufFilter"></select>
+        <label class="muted">Status:</label>
+        <select id="statusFilter">
+          <option value="">Todos</option>
+          <option value="deferida">Deferida</option>
+          <option value="indeferida">Indeferida</option>
+        </select>
+        <button id="clearFilters" class="ghost">Limpar filtros</button>
+      </div>
+      <div style="overflow:auto">
+        <table id="resumoUF">
+          <thead>
+            <tr>
+              <th>UF</th>
+              <th>Total Registros</th>
+              <th>Deferidas</th>
+              <th>Indeferidas</th>
+              <th>Data de Vigência (início–fim)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="caption">A vigência é calculada por UF como menor “início” e maior “fim”.</div>
+    </div>
+    <div class="panel">
+      <h2>Comparativo Deferidas × Indeferidas por UF</h2>
+      <canvas id="chartUF" height="320"></canvas>
+      <div class="legend" id="legendUFRodape" style="margin-top:8px"></div>
+      <div class="caption">Rodapé mostra apenas as siglas das abas (MG/RS/GO…).</div>
+    </div>
+  </section>
+</main>
+
+<footer><div id="footerLegend" class="legend"></div></footer>
+
+<script>
+const SHEET_OPOSICOES = "193wSEu_iP-Iwbr0Zf2jY20wsqTBz0K0D2hOUMNrYcTM";
+const SHEET_PANORAMA   = "1FUfQ1sJm7wlQprRgKlI6_8VocCRnt-u5JI4T3zZBMB0";
+const PANORAMA_SHEET_NAME = "Administrativo";
+const UF_ABAS = ["MG","RS","GO","PB","INTER","SP","RJ","PR","SC","BA","ES","DF","AM","PA","CE","PE","AL","SE","RN","MA","PI","MT","MS","RO","AC","AP","RR","TO"];
+
+const normalize = (s="") => s.toString().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
+function parseGVizJSON(text){const jsonStr=text.replace(/^[^{]+/,"").replace(/;?\s*$/,"");return JSON.parse(jsonStr);}
+function rowsToObjects(gviz){const cols=gviz.table.cols.map(c=>(c.label||c.id||"").toString());const rows=gviz.table.rows.map(r=>r.c.map(c=>c?c.v:null));return rows.map(r=>{const o={};cols.forEach((h,i)=>o[h]=r[i]);return o;});}
+function asDate(val){if(!val)return null;if(val&&typeof val==="object"&&"v"in val)val=val.v;const d=new Date(val);return isNaN(d.getTime())?null:d;}
+function fmtDate(d){if(!d)return "–";const dd=String(d.getDate()).padStart(2,"0");const mm=String(d.getMonth()+1).padStart(2,"0");const yyyy=d.getFullYear();return `${dd}/${mm}/${yyyy}`;}
+async function fetchSheet({sheetId,sheetName}){const url=`https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}`;const r=await fetch(url);if(!r.ok)throw new Error("Falha ao carregar "+sheetName);const text=await r.text();const data=parseGVizJSON(text);return rowsToObjects(data);}
+async function tryFetchUF(sheetId,uf){try{return await fetchSheet({sheetId,sheetName:uf});}catch(e){return null;}}
+function pickField(obj,candidates){const keys=Object.keys(obj);for(const cand of candidates){for(const k of keys){if(normalize(k)===normalize(cand))return obj[k];}}for(const cand of candidates){for(const k of keys){if(normalize(k).includes(normalize(cand)))return obj[k];}}return null;}
+function classifyStatus(v){const s=normalize(v||"");if(s.includes("deferid"))return "deferida";if(s.includes("indeferid"))return "indeferida";return "outro";}
+
+async function loadOposicoes(){
+  const ufData={};let total=0,def=0,indef=0;
+  for(const uf of UF_ABAS){
+    const rows=await tryFetchUF(SHEET_OPOSICOES,uf);
+    if(!rows||!rows.length)continue;
+    let t=0,d=0,i=0;let inicioMin=null,fimMax=null;
+    for(const row of rows){
+      const cnpj=pickField(row,["CNPJ","CNPJ EMPRESA","CNPJ DA EMPRESA"]); if(!cnpj) continue;
+      t++;
+      const status=pickField(row,["SITUAÇÃO","SITUACAO","STATUS","RESULTADO"]); const cls=classifyStatus(status);
+      if(cls==="deferida") d++; else if(cls==="indeferida") i++;
+      const inicio=asDate(pickField(row,["DATA DO REGISTRO DO INSTRUMENTO COLETIVO","DATA REGISTRO INSTRUMENTO COLETIVO","DATA INICIO VIGENCIA","INICIO"]));
+      const fim   =asDate(pickField(row,["DATA DO PRAZO FINAL PARA OPOSIÇÃO","PRAZO FINAL PARA OPOSIÇÃO","DATA FIM VIGENCIA","FIM"]));
+      if(inicio){if(!inicioMin||inicio<inicioMin)inicioMin=inicio;}
+      if(fim){if(!fimMax||fim>fimMax)fimMax=fim;}
+    }
+    if(t>0){ufData[uf]={total:t,def:d,indef:i,inicioMin,fimMax}; total+=t; def+=d; indef+=i;}
+  }
+  document.getElementById("kpiTotalReg").textContent=total.toLocaleString("pt-BR");
+  document.getElementById("kpiDef").textContent=def.toLocaleString("pt-BR");
+  document.getElementById("kpiIndef").textContent=indef.toLocaleString("pt-BR");
+  const pct=total?(def/total*100):0; document.getElementById("kpiPctDef").textContent=pct.toFixed(1)+"%";
+  const tbody=document.querySelector("#resumoUF tbody"); tbody.innerHTML="";
+  const ufs=Object.keys(ufData).sort();
+  for(const uf of ufs){
+    const r=ufData[uf];
+    const tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td>${uf}</td>
+      <td>${(r.total||0).toLocaleString("pt-BR")}</td>
+      <td>${(r.def||0).toLocaleString("pt-BR")}</td>
+      <td>${(r.indef||0).toLocaleString("pt-BR")}</td>
+      <td>${fmtDate(r.inicioMin)} – ${fmtDate(r.fimMax)}</td>`;
+    tbody.appendChild(tr);
+  }
+  const ufFilter=document.getElementById("ufFilter");
+  ufFilter.innerHTML = `<option value="">Todas</option>` + ufs.map(u=>`<option>${u}</option>`).join("");
+  renderUFChart(ufData);
+  document.getElementById("footerLegend").innerHTML="UFs: "+ufs.join(" / ");
+  document.getElementById("legendUFRodape").textContent=ufs.join(" / ");
+  return ufData;
+}
+
+let ufChart;
+function renderUFChart(ufData){
+  const ctx=document.getElementById("chartUF");
+  const labels=Object.keys(ufData).sort();
+  const dataDef=labels.map(u=>ufData[u].def||0);
+  const dataInd=labels.map(u=>ufData[u].indef||0);
+  if(ufChart){ufChart.destroy();}
+  ufChart=new Chart(ctx,{type:"bar",data:{labels,datasets:[{label:"Deferidas",data:dataDef},{label:"Indeferidas",data:dataInd}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"top"}},scales:{x:{stacked:false},y:{beginAtZero:true}}}});
+}
+
+async function loadPanorama(){
+  let rows=[];
+  try{ rows = await fetchSheet({sheetId:SHEET_PANORAMA, sheetName:PANORAMA_SHEET_NAME}); }
+  catch(e){
+    try{ rows = await fetchSheet({sheetId:SHEET_PANORAMA, sheetName:"ADM"});}catch(e2){ rows=[]; }
+  }
+  let kCCT=0,kACT=0,kAdCCT=0,kAdACT=0;
+  for(const row of rows){
+    const flat = Object.values(row).map(v => (v==null?"":String(v))).join(" ").toLowerCase();
+    if(flat.includes("aditivo")&&flat.includes("act")) kAdACT++;
+    else if(flat.includes("aditivo")&&flat.includes("cct")) kAdCCT++;
+    else if(flat.includes("aditivo")&&!flat.includes("act")&&!flat.includes("cct")) kAdCCT++;
+    else if(flat.includes("act")) kACT++;
+    else if(flat.includes("cct")) kCCT++;
+  }
+  document.getElementById("kpiCCT").textContent=kCCT.toLocaleString("pt-BR");
+  document.getElementById("kpiACT").textContent=kACT.toLocaleString("pt-BR");
+  document.getElementById("kpiAdCCT").textContent=kAdCCT.toLocaleString("pt-BR");
+  document.getElementById("kpiAdACT").textContent=kAdACT.toLocaleString("pt-BR");
+}
+
+function applyFilters(){
+  const ufVal=(document.getElementById("ufFilter").value||"").trim();
+  const rows=[...document.querySelectorAll("#resumoUF tbody tr")];
+  rows.forEach(tr=>{
+    const uf=tr.children[0].textContent.trim();
+    tr.style.display = (!ufVal || uf===ufVal) ? "" : "none";
+  });
+}
+document.getElementById("ufFilter").addEventListener("change", applyFilters);
+document.getElementById("statusFilter").addEventListener("change", applyFilters);
+document.getElementById("clearFilters").addEventListener("click", ()=>{document.getElementById("ufFilter").value="";document.getElementById("statusFilter").value="";applyFilters();});
+
+async function boot(){
+  document.getElementById("updatedText").textContent="Carregando dados…";
+  await loadPanorama(); await loadOposicoes();
+  document.getElementById("updatedText").textContent="Atualizado em "+ new Date().toLocaleString("pt-BR");
+}
+document.getElementById("refreshBtn").addEventListener("click", boot);
+boot();
+</script>
+</body>
+</html>
